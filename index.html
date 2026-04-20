@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тестування: Робота і потужність струму, безпека</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- html2canvas для створення скриншотів -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .timer-bar { transition: width 1s linear, background-color 0.5s; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const questionsData = [
+            {
+                question: "Якою літерою позначається робота електричного струму?",
+                options: ["A", "P", "U", "I"],
+                correct: 0
+            },
+            {
+                question: "Що є одиницею вимірювання потужності електричного струму?",
+                options: ["Джоуль", "Ват", "Вольт", "Ампер"],
+                correct: 1
+            },
+            {
+                question: "За якою формулою обчислюється електрична потужність?",
+                options: ["P = I / U", "P = U * I", "P = A * t", "A = U * I * t"],
+                correct: 1
+            },
+            {
+                question: "Який прилад використовують у побуті для вимірювання роботи струму?",
+                options: ["Вольтметр", "Амперметр", "Електричний лічильник", "Ватметр"],
+                correct: 2
+            },
+            {
+                question: "Що визначає закон Джоуля-Ленца?",
+                options: ["Силу струму в колі", "Кількість теплоти, що виділяється", "Потужність двигуна", "Напругу на ділянці"],
+                correct: 1
+            },
+            {
+                question: "До чого призводить коротке замикання?",
+                options: ["До різкого зростання сили струму", "До зменшення напруги", "До збільшення опору ізоляції", "До повільного нагрівання"],
+                correct: 0
+            },
+            {
+                question: "Який пристрій захищає електричне коло від перевантажень?",
+                options: ["Реостат", "Трансформатор", "Запобіжник", "Вимикач"],
+                correct: 2
+            },
+            {
+                question: "Чи можна торкатися увімкнених електричних приладів мокрими руками?",
+                options: ["Можна, якщо обережно", "Ніколи не можна", "Тільки в гумовому взутті", "Можна, якщо прилад заземлений"],
+                correct: 1
+            },
+            {
+                question: "Яка напруга вважається безпечною для людини в сухому приміщенні?",
+                options: ["До 12 В", "До 36-42 В", "До 220 В", "До 380 В"],
+                correct: 1
+            },
+            {
+                question: "1 кВт·год – це одиниця вимірювання...",
+                options: ["Роботи / Енергії", "Електричної потужності", "Сили струму", "Електричного заряду"],
+                correct: 0
+            },
+            {
+                question: "Як з'єднані між собою електричні прилади у звичайній квартирі?",
+                options: ["Послідовно", "Змішано", "Паралельно", "Залежить від кімнати"],
+                correct: 2
+            },
+            {
+                question: "Для чого призначене захисне заземлення?",
+                options: ["Для економії електроенергії", "Для збільшення потужності", "Для стабілізації напруги", "Для захисту людини від ураження струмом"],
+                correct: 3
+            },
+            {
+                question: "Яку дію чинить електричний струм на організм людини?",
+                options: ["Тільки термічну", "Тільки біологічну", "Термічну, хімічну та біологічну", "Тільки хімічну"],
+                correct: 2
+            },
+            {
+                question: "Від чого найбільше залежить тяжкість ураження струмом?",
+                options: ["Від сили струму, часу дії та шляху", "Тільки від напруги", "Від кольору ізоляції", "Тільки від вологості повітря"],
+                correct: 0
+            },
+            {
+                question: "Перша дія, якщо людина потрапила під дію струму:",
+                options: ["Відтягнути її за одяг", "Полити водою", "Вимкнути джерело струму (рубильник)", "Зробити штучне дихання, не вимикаючи струм"],
+                correct: 2
+            }
+        ];
+
+        const QUESTION_TIME = 15;
+        const TOTAL_QUESTIONS = questionsData.length;
+
+        // --- НАЛАШТУВАННЯ GOOGLE ТАБЛИЦЬ ---
+        // Вставте сюди посилання на ваш розгорнутий веб-додаток Google Apps Script
+        const GOOGLE_WEB_APP_URL = ""; 
+
+        function App() {
+            const [screen, setScreen] = useState('start'); // start, test, result, leaderboard
+            const [userInfo, setUserInfo] = useState({ surname: '', name: '', group: '' });
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [score, setScore] = useState(0);
+            const [timeLeft, setTimeLeft] = useState(QUESTION_TIME);
+            // Лідерборд тепер показує лише результати поточної сесії (на телефоні учня)
+            // Викладач бачитиме всі результати у своїй Google Таблиці
+            const [leaderboard, setLeaderboard] = useState([]);
+
+            const checkIsDone = () => {
+                try {
+                    const ls = localStorage.getItem('electricity_test_done');
+                    const ss = sessionStorage.getItem('electricity_test_done');
+                    const ck = document.cookie.includes('electricity_test_done=true');
+                    return !!ls || !!ss || ck;
+                } catch(e) { return false; }
+            };
+
+            // Одразу при завантаженні перевіряємо, чи є запис про проходження
+            const [isCompleted, setIsCompleted] = useState(checkIsDone());
+            const [violationsCount, setViolationsCount] = useState(0);
+            const lastViolationTime = React.useRef(0);
+
+            // Агресивна перевірка блокування (якщо учень натиснув "Назад" у браузері)
+            useEffect(() => {
+                const enforceBlock = () => {
+                    if (checkIsDone() && screen !== 'result' && screen !== 'leaderboard') {
+                        setIsCompleted(true);
+                        setScreen('start');
+                    }
+                };
+                
+                // Перевіряємо кожну секунду і при поверненні на вкладку/вікно
+                const interval = setInterval(enforceBlock, 1000);
+                window.addEventListener('pageshow', enforceBlock);
+                window.addEventListener('focus', enforceBlock);
+
+                return () => {
+                    clearInterval(interval);
+                    window.removeEventListener('pageshow', enforceBlock);
+                    window.removeEventListener('focus', enforceBlock);
+                };
+            }, [screen]);
+
+            // Захист від списування (перехід на іншу вкладку/вікно)
+            useEffect(() => {
+                const handleCheat = () => {
+                    if (screen === 'test') {
+                        const now = Date.now();
+                        // Запобігаємо подвійному зарахуванню через одночасне спрацьовування подій
+                        // Рахуємо нове порушення тільки якщо з попереднього пройшло більше 2 секунд
+                        if (now - lastViolationTime.current > 2000) {
+                            setViolationsCount(prev => prev + 1);
+                            lastViolationTime.current = now;
+                            alert("Увага! Зафіксовано спробу переходу на іншу вкладку/вікно. Це порушення буде відображено у ваших результатах.");
+                        }
+                    }
+                };
+
+                const handleVisibility = () => {
+                    if (document.hidden) handleCheat();
+                };
+
+                window.addEventListener('blur', handleCheat);
+                document.addEventListener('visibilitychange', handleVisibility);
+
+                return () => {
+                    window.removeEventListener('blur', handleCheat);
+                    document.removeEventListener('visibilitychange', handleVisibility);
+                };
+            }, [screen]);
+
+            // Timer Logic
+            useEffect(() => {
+                let timer;
+                if (screen === 'test' && timeLeft > 0) {
+                    timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+                } else if (screen === 'test' && timeLeft === 0) {
+                    handleAnswer(-1); // Timeout means wrong answer
+                }
+                return () => clearTimeout(timer);
+            }, [timeLeft, screen]);
+
+            const handleStart = (e) => {
+                e.preventDefault();
+                
+                // Додаткова перевірка перед стартом (якщо учень відкрив одразу кілька вкладок)
+                if (checkIsDone()) {
+                    setIsCompleted(true);
+                    return;
+                }
+
+                if (userInfo.surname.trim() && userInfo.name.trim() && userInfo.group.trim()) {
+                    // БЛОКУЄМО ПОВТОРНЕ ПРОХОДЖЕННЯ ОДРАЗУ ПРИ СТАРТІ ТЕСТУ
+                    // Це захищає від хитрощів, коли учень оновлює сторінку під час тесту
+                    try {
+                        localStorage.setItem('electricity_test_done', 'true');
+                        sessionStorage.setItem('electricity_test_done', 'true');
+                        document.cookie = "electricity_test_done=true; max-age=31536000; path=/";
+                    } catch(e) {}
+
+                    setScore(0);
+                    setCurrentQIndex(0);
+                    setTimeLeft(QUESTION_TIME);
+                    setScreen('test');
+                } else {
+                    alert("Будь ласка, заповніть усі поля.");
+                }
+            };
+
+            const handleAnswer = (selectedIndex) => {
+                const isCorrect = selectedIndex === questionsData[currentQIndex].correct;
+                const newScore = isCorrect ? score + 1 : score;
+                
+                if (isCorrect) setScore(newScore);
+
+                if (currentQIndex < TOTAL_QUESTIONS - 1) {
+                    setCurrentQIndex(currentQIndex + 1);
+                    setTimeLeft(QUESTION_TIME);
+                } else {
+                    finishTest(newScore);
+                }
+            };
+
+            const finishTest = async (finalScore) => {
+                // Calculate 11-point grade based on 15 questions
+                const grade11 = Math.round((finalScore / TOTAL_QUESTIONS) * 11);
+                
+                const resultData = {
+                    date: new Date().toLocaleString('uk-UA'),
+                    surname: userInfo.surname,
+                    name: userInfo.name,
+                    group: userInfo.group,
+                    rawScore: finalScore,
+                    grade: grade11,
+                    violations: violationsCount
+                };
+
+                // Забороняємо повторне проходження (дублюємо для надійності)
+                try {
+                    localStorage.setItem('electricity_test_done', 'true');
+                    sessionStorage.setItem('electricity_test_done', 'true');
+                    document.cookie = "electricity_test_done=true; max-age=31536000; path=/";
+                } catch(e) {}
+                setIsCompleted(true);
+
+                // Локальне збереження (щоб учень бачив свій результат)
+                setLeaderboard(prev => [...prev, resultData].sort((a, b) => b.grade - a.grade));
+
+                // Відправка у Google Таблиці у фоновому режимі
+                if (GOOGLE_WEB_APP_URL) {
+                    try {
+                        fetch(GOOGLE_WEB_APP_URL, {
+                            method: 'POST',
+                            // Використовуємо text/plain щоб уникнути помилок CORS у браузері
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify(resultData)
+                        }).catch(err => console.error("Помилка мережі при відправці:", err));
+                    } catch (error) {
+                        console.error("Помилка:", error);
+                    }
+                }
+
+                setScreen('result');
+            };
+
+            // Calculate current grade for display
+            const currentGrade = Math.round((score / TOTAL_QUESTIONS) * 11);
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden">
+                        
+                        {/* HEADER */}
+                        <div className="bg-blue-600 text-white p-6 text-center">
+                            <h1 className="text-2xl font-bold">Робота і потужність струму. Безпека</h1>
+                            <p className="text-blue-100 mt-1">Інтерактивне тестування</p>
+                        </div>
+
+                        <div className="p-6 md:p-8">
+                            
+                            {/* SCREEN: START */}
+                            {screen === 'start' && (
+                                isCompleted ? (
+                                    <div className="p-8 text-center bg-red-50 text-red-600 rounded-xl border border-red-200 shadow-sm mt-4">
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto mb-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                        </svg>
+                                        <h3 className="text-2xl font-bold mb-2">Доступ закрито</h3>
+                                        <p className="text-lg">Ви вже проходили це тестування. Повторне проходження заборонено системою.</p>
+                                    </div>
+                                ) : (
+                                    <form onSubmit={handleStart} className="space-y-5">
+                                        <h2 className="text-xl font-semibold text-gray-700 text-center mb-6">Реєстрація учасника</h2>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Прізвище</label>
+                                            <input type="text" required value={userInfo.surname} onChange={e => setUserInfo({...userInfo, surname: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Іванов" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Ім'я</label>
+                                            <input type="text" required value={userInfo.name} onChange={e => setUserInfo({...userInfo, name: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Олександр" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Група / Клас</label>
+                                            <input type="text" required value={userInfo.group} onChange={e => setUserInfo({...userInfo, group: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="10-А" />
+                                        </div>
+                                        <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors mt-4">
+                                            Почати тестування
+                                        </button>
+                                        {leaderboard.length > 0 && (
+                                            <button type="button" onClick={() => setScreen('leaderboard')} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3 rounded-lg transition-colors mt-2">
+                                                Переглянути лідерборд
+                                            </button>
+                                        )}
+                                    </form>
+                                )
+                            )}
+
+                            {/* SCREEN: TEST */}
+                            {screen === 'test' && (
+                                <div className="space-y-6">
+                                    <div className="flex justify-between text-sm font-medium text-gray-500 mb-2">
+                                        <span>Питання {currentQIndex + 1} з {TOTAL_QUESTIONS}</span>
+                                        <span className={`font-bold ${timeLeft <= 5 ? 'text-red-500' : 'text-blue-600'}`}>00:{timeLeft < 10 ? `0${timeLeft}` : timeLeft}</span>
+                                    </div>
+                                    
+                                    {/* Timer Progress Bar */}
+                                    <div className="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+                                        <div 
+                                            className={`h-2.5 rounded-full timer-bar ${timeLeft > 7 ? 'bg-blue-500' : timeLeft > 3 ? 'bg-yellow-400' : 'bg-red-500'}`} 
+                                            style={{ width: `${(timeLeft / QUESTION_TIME) * 100}%` }}>
+                                        </div>
+                                    </div>
+
+                                    <h2 className="text-xl md:text-2xl font-bold text-gray-800 text-center min-h-[80px] flex items-center justify-center">
+                                        {questionsData[currentQIndex].question}
+                                    </h2>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                                        {questionsData[currentQIndex].options.map((option, idx) => (
+                                            <button 
+                                                key={idx}
+                                                onClick={() => handleAnswer(idx)}
+                                                className="w-full text-left p-4 bg-gray-50 hover:bg-blue-50 border border-gray-200 hover:border-blue-500 rounded-xl transition-all duration-200 flex items-center group"
+                                            >
+                                                <span className="w-8 h-8 rounded-full bg-gray-200 group-hover:bg-blue-200 text-gray-600 group-hover:text-blue-700 flex items-center justify-center font-bold mr-3 flex-shrink-0">
+                                                    {String.fromCharCode(65 + idx)}
+                                                </span>
+                                                <span className="text-gray-700 group-hover:text-blue-900 font-medium">
+                                                    {option}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* SCREEN: RESULT */}
+                            {screen === 'result' && (
+                                <div className="text-center space-y-6">
+                                    <div id="result-to-capture" className="bg-white p-6 rounded-xl border-2 border-gray-100 shadow-sm">
+                                        <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-100 text-blue-600 mb-4">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                        </div>
+                                        <h2 className="text-2xl font-bold text-gray-800 mb-2">Тестування завершено!</h2>
+                                        <p className="text-gray-600 text-lg">
+                                            Студент: <strong>{userInfo.surname} {userInfo.name}</strong> (Група {userInfo.group})
+                                        </p>
+
+                                        {violationsCount > 0 && (
+                                            <div className="mt-4 p-3 bg-yellow-100 text-yellow-800 font-bold rounded-lg border border-yellow-300">
+                                                ⚠️ Зафіксовано порушень (перехід на іншу вкладку): {violationsCount}
+                                            </div>
+                                        )}
+                                        
+                                        <div className="bg-gray-50 p-6 rounded-xl border border-gray-200 my-6">
+                                            <div className="grid grid-cols-2 gap-4 divide-x divide-gray-200">
+                                                <div>
+                                                    <p className="text-sm text-gray-500 mb-1">Кількість правильних</p>
+                                                    <p className="text-3xl font-bold text-gray-800">{score} <span className="text-lg font-normal text-gray-500">/ {TOTAL_QUESTIONS}</span></p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm text-gray-500 mb-1">Ваша оцінка (11-бальна)</p>
+                                                    <p className={`text-3xl font-bold ${currentGrade >= 9 ? 'text-green-600' : currentGrade >= 5 ? 'text-yellow-600' : 'text-red-600'}`}>
+                                                        {currentGrade}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-gray-400 mt-2">Дата: {new Date().toLocaleString('uk-UA')}</p>
+                                    </div>
+
+                                    <div className="flex flex-col gap-3">
+                                        <button onClick={() => {
+                                            const el = document.getElementById('result-to-capture');
+                                            if(el && window.html2canvas) {
+                                                window.html2canvas(el).then(canvas => {
+                                                    const link = document.createElement('a');
+                                                    link.download = `Результат_${userInfo.surname}_${userInfo.name}.png`;
+                                                    link.href = canvas.toDataURL('image/png');
+                                                    link.click();
+                                                });
+                                            }
+                                        }} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl transition-colors shadow-md flex items-center justify-center gap-2">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                            Зробити скриншот результату
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* SCREEN: LEADERBOARD */}
+                            {screen === 'leaderboard' && (
+                                <div className="space-y-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <h2 className="text-2xl font-bold text-gray-800">Таблиця лідерів</h2>
+                                        <button onClick={() => setScreen('start')} className="text-blue-600 hover:text-blue-800 text-sm font-semibold">
+                                            &larr; На головну
+                                        </button>
+                                    </div>
+
+                                    {leaderboard.length === 0 ? (
+                                        <p className="text-center text-gray-500 py-8">Ще немає результатів. Будьте першим!</p>
+                                    ) : (
+                                        <div className="overflow-x-auto rounded-lg border border-gray-200">
+                                            <table className="w-full text-sm text-left text-gray-500">
+                                                <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+                                                    <tr>
+                                                        <th scope="col" className="px-6 py-3">#</th>
+                                                        <th scope="col" className="px-6 py-3">ПІБ</th>
+                                                        <th scope="col" className="px-6 py-3">Група</th>
+                                                        <th scope="col" className="px-6 py-3 text-center">Оцінка</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {leaderboard.map((user, idx) => (
+                                                        <tr key={user.id} className="bg-white border-b hover:bg-gray-50">
+                                                            <td className="px-6 py-4 font-bold">{idx + 1}</td>
+                                                            <td className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
+                                                                {user.surname} {user.name}
+                                                            </td>
+                                                            <td className="px-6 py-4">{user.group}</td>
+                                                            <td className="px-6 py-4 text-center font-bold text-blue-600">
+                                                                {user.grade}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
